@@ -1,12 +1,34 @@
 # Private audit log probe
 
-CircleCI deploys `audit-log-cf` after end-to-end tests on the upstream `v1.4` branch.
-Create a restricted `retraced-cloudflare` context for that project and branch with
-`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for Worker and Container deploys.
-The job reuses the tested release image. The packaged API starts with
+CircleCI tests the entry point and publishes the usual release image.
+Deploy from a trusted laptop with Docker and Node 24. No Cloudflare credentials
+are needed in this repository or in CircleCI. The packaged API starts with
 `--require-noop` and skips normal API initialization. It serves only GET probes
 on port 3000. There is no public route. Placement requests proximity to AWS
 us-east-1 and eastern North America. Neither hint guarantees a specific region.
+
+## Deploy from your laptop
+
+After the reviewed commit has landed on v1.4 and its image has been published,
+check out that commit and run these commands from the cloudflare directory.
+Use a registry account with pull access. On ARM Macs, use Docker with amd64 emulation.
+
+```sh
+npm ci --ignore-scripts
+node --test *.test.js
+docker login registry.replicated.com
+release=$(git rev-parse HEAD)
+image="registry.replicated.com/library/retraced:${release:0:7}"
+docker pull --platform linux/amd64 "$image" && docker tag "$image" retraced:release
+npx wrangler login
+npx wrangler whoami
+npx wrangler deploy --config audit-log.jsonc --var "RELEASE:$release"
+```
+
+Confirm the account before deploying. Stop if the image pull or tag failed.
+For subsequent deploys use the new release image and repeat the deploy step.
+
+## Configure and verify
 
 Set these keys in Doppler's `cf` config before testing.
 
@@ -20,8 +42,6 @@ can read the whole config. After the first deploy, enter it at the secret
 prompt. Run from this directory with Node 24.
 
 ```sh
-npm ci --ignore-scripts
-node --test *.test.js
 npx wrangler secret put DOPPLER_KEY --config audit-log.jsonc
 npx wrangler dev --config probe-audit-log.jsonc --ip 127.0.0.1 --port 8787
 ```

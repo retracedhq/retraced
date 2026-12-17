@@ -54,6 +54,16 @@ jobs:
           policy_bundle_file_path: .circleci/.anchore/policy_bundle.json
           policy_failure: true
       - anchore/parse_reports
+      - run:
+          name: Check the packaged noop entry point fails closed
+          command: |
+            docker tag registry.replicated.com/library/retraced:${CIRCLE_SHA1:0:7} retraced:release
+            docker build -t audit-probe:test cloudflare
+            if output=$(docker run --rm --network none audit-probe:test 2>&1); then
+              echo "Probe started without credentials"
+              exit 1
+            fi
+            grep -q 'Audit probe requires a cf service token' <<< "$output"
       - run: docker save -o retraced.tar registry.replicated.com/library/retraced:${CIRCLE_SHA1:0:7}
       - persist_to_workspace:
           root: .
@@ -152,31 +162,6 @@ jobs:
             done
       - store_artifacts:
           path: /tmp/artifacts
-
-  deploy_audit_probe:
-    docker:
-      - image: cimg/node:24.13
-    steps:
-      - checkout
-      - setup_remote_docker
-      - attach_workspace:
-          at: /tmp/workspace
-      - run:
-          name: Deploy the private audit log probe
-          working_directory: cloudflare
-          command: |
-            set -euo pipefail
-            : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}"
-            docker load -i /tmp/workspace/retraced.tar
-            docker tag registry.replicated.com/library/retraced:${CIRCLE_SHA1:0:7} retraced:release
-            docker build -t audit-probe:test .
-            if output=$(docker run --rm --network none audit-probe:test 2>&1); then
-              echo "Probe started without credentials"
-              exit 1
-            fi
-            grep -q 'Audit probe requires a cf service token' <<< "$output"
-            npm ci --ignore-scripts
-            npx wrangler deploy --config audit-log.jsonc --var "RELEASE:$CIRCLE_SHA1"
 
   deploy_unstable:
     <<: *defaults
@@ -299,14 +284,6 @@ workflows:
           filters:
             branches:
               only: /v1.4/
-      - deploy_audit_probe:
-          context: retraced-cloudflare
-          requires:
-            - e2e_test
-            - is_retracedhq
-          filters:
-            branches:
-              only: v1.4
       - deploy_unstable:
           requires:
             - build_docker
