@@ -1,0 +1,8 @@
+{
+  "name": "audit-log-local-probe",
+  "main": "proxy.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "services": [{ "binding": "API", "service": "audit-log-cf", "remote": true }]
+}

@@ -46,7 +46,7 @@ pkg:
 	if [ -n "$(SKIP)" ]; then exit 0; else \
 	 sed -i.bak "s/__dirname + '/'.\//g" node_modules/pg-format/lib/index.js && \
 	 sed -i.bak 's/lazyLoad(.\(.\+\).\, opts)/require(".\/api\/\1.js")(opts)/g' node_modules/@elastic/elasticsearch/api/index.js && \
-	 npx pkg -t node20-linux-x64 --options no-deprecation --output api ./build/index.js && \
+	 npx pkg -t node20-linux-x64 --options no-deprecation --output api ./build/api-main.js && \
 	 npx pkg -t node20-linux-x64 --options no-deprecation --output retracedctl ./build/retracedctl.js && \
 	 npx pkg -t node20-linux-x64 --options no-deprecation --output processor ./build/_processor/index.js && \
 	 npx pkg -t node20-linux-x64 --options no-deprecation --output retraceddb ./build/_db/runner-lite.js && \

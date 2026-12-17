@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "audit-log-cf",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "placement": { "region": "aws:us-east-1" },
+  "observability": { "enabled": true },
+  "containers": [{
+    "class_name": "AuditLog",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./Dockerfile" } }
+  }],
+  "durable_objects": {
+    "bindings": [{ "name": "AUDIT_LOG", "class_name": "AuditLog" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AuditLog"] }]
+}
